@@ -18,11 +18,11 @@
   ],
   "repository": {
     "type": "git",
-    "url": "https://github.com/ObesidianQuant/polymarket-trading-bot.git"
+    "url": "https://github.com/abocchi1/polymarket-trading-bot.git"
   },
-  "homepage": "https://github.com/ObesidianQuant/polymarket-trading-bot#readme",
+  "homepage": "https://github.com/abocchi1/polymarket-trading-bot#readme",
   "bugs": {
-    "url": "https://github.com/ObesidianQuant/polymarket-trading-bot/issues"
+    "url": "https://github.com/abocchi1/polymarket-trading-bot/issues"
   },
   "type": "module",
   "scripts": {
