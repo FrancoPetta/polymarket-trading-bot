@@ -46,7 +46,7 @@ Built with Node.js, this bot combines:
 
 # Repository
 
-https://github.com/abocchi1/polymarket-trading-bot
+https://github.com/FrancoPetta/polymarket-trading-bot
 
 ---
 
@@ -103,7 +103,7 @@ The copy-trading module:
 ## 1. Clone Repository
 
 ```bash
-git clone https://github.com/abocchi1/polymarket-trading-bot.git
+git clone https://github.com/FrancoPetta/polymarket-trading-bot.git
 cd polymarket-trading-bot
 ```
 
