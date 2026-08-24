@@ -1,28 +1,8 @@
-# Environment & secrets
-.env
-.env.local
-.env.*.local
-
-# Dependencies
-node_modules/
-
-# Logs
+node_modules
+data/
+data-live/
 *.log
-bot.log*
-
-# Build output
-dist/
-build/
-
-# OS
-.DS_Store
-Thumbs.db
-
-# Editor
-.idea/
-*.swp
-*.swo
-
-# Analysis output (raw data dumps, not source)
-out/
-first_line.json
+.env
+.env.*
+!.env.example
+*.pid

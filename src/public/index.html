@@ -1,0 +1,178 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>hound-mm-bot · paper</title>
+<style>
+  :root{--bg:#0E1116;--surf:#161A21;--sunk:#1C222B;--ink:#E7EAEF;--mut:#8A94A3;--rule:#272E38;
+        --bid:#5FD3BF;--ask:#E9A66B;--mark:#8FAEE8;--good:#5FD3BF;--bad:#E8737D}
+  *{box-sizing:border-box}
+  html,body{height:100%}
+  /* The whole dashboard fits the viewport: the PAGE never scrolls, only the panels do. */
+  body{
+    margin:0;background:var(--bg);color:var(--ink);
+    font:13px/1.45 ui-monospace,SFMono-Regular,Menlo,Consolas,monospace;
+    height:100vh;overflow:hidden;padding:10px 12px;
+    display:grid;grid-template-rows:auto auto auto minmax(0,1fr);gap:10px;
+  }
+  /* ---- header ---- */
+  .top{display:flex;align-items:baseline;gap:12px;flex-wrap:wrap;min-width:0}
+  h1{font-size:13px;letter-spacing:.14em;text-transform:uppercase;margin:0;color:var(--mark);white-space:nowrap}
+  .pill{padding:1px 7px;border:1px solid var(--rule);border-radius:2px;font-size:10px;letter-spacing:.08em;color:var(--mut)}
+  .sub{color:var(--mut);font-size:11.5px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;min-width:0;flex:1}
+  /* ---- P&L band ---- */
+  .pnlwrap{display:grid;grid-template-columns:minmax(0,1.15fr) minmax(0,1fr);gap:1px;background:var(--rule);border:1px solid var(--rule)}
+  .pnlnums{display:grid;grid-template-columns:repeat(5,1fr);gap:1px;background:var(--rule)}
+  .pnlnums .c{background:var(--surf);padding:7px 10px;min-width:0}
+  .pnlnums .c.big{background:var(--sunk)}
+  .pnlnums .c.big .v{font-size:24px;line-height:1.05}
+  .pnlnums .c.big .k{color:var(--mark);font-weight:600}
+  .pnlnums .k{font-size:9px;letter-spacing:.11em;text-transform:uppercase;color:var(--mut);white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+  .pnlnums .v{font-size:17px;font-variant-numeric:tabular-nums;margin-top:1px;letter-spacing:-.02em}
+  .pnlnums .n{font-size:9.5px;color:var(--mut);white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+  .pnlchart{background:var(--surf);padding:6px 10px;display:flex;flex-direction:column;justify-content:center;min-width:0}
+  .pnlchart svg{width:100%;height:74px;display:block}
+  .caption{font-size:9.5px;color:var(--mut);margin-top:3px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+  /* ---- stat strip ---- */
+  .grid{display:grid;grid-template-columns:repeat(9,1fr);gap:1px;background:var(--rule);border:1px solid var(--rule)}
+  .card{background:var(--surf);padding:6px 9px;min-width:0}
+  .card .k{font-size:9px;letter-spacing:.11em;text-transform:uppercase;color:var(--mut);white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+  .card .v{font-size:15px;font-variant-numeric:tabular-nums;margin-top:1px}
+  /* ---- bottom: three panels filling the remaining height ---- */
+  .cols{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1fr) minmax(0,1.25fr);gap:10px;min-height:0}
+  section{border:1px solid var(--rule);background:var(--surf);display:flex;flex-direction:column;min-height:0}
+  h2{font-size:10px;letter-spacing:.11em;text-transform:uppercase;color:var(--mut);margin:0;padding:6px 10px;border-bottom:1px solid var(--rule);background:var(--sunk);flex:0 0 auto}
+  .scroll{overflow:auto;flex:1 1 auto;min-height:0}
+  table{border-collapse:collapse;width:100%;font-size:11.5px;font-variant-numeric:tabular-nums}
+  th,td{padding:3px 9px;text-align:right;white-space:nowrap;border-bottom:1px solid var(--rule)}
+  th:first-child,td:first-child{text-align:left}
+  th{font-size:9px;letter-spacing:.07em;text-transform:uppercase;color:var(--mut);position:sticky;top:0;background:var(--sunk);z-index:1}
+  .buy{color:var(--bid)}.sell{color:var(--ask)}
+  .pos{color:var(--good)}.neg{color:var(--bad)}
+  @media(max-width:1100px){
+    .pnlnums{grid-template-columns:repeat(3,1fr)}
+    .grid{grid-template-columns:repeat(5,1fr)}
+    .cols{grid-template-columns:minmax(0,1fr) minmax(0,1fr)}
+  }
+</style>
+</head>
+<body>
+
+<div class="top">
+  <h1>hound-mm-bot</h1><span class="pill" id="mode">…</span>
+  <div class="sub" id="status">connecting…</div>
+</div>
+
+<div class="pnlwrap">
+  <div class="pnlnums" id="pnlnums"></div>
+  <div class="pnlchart">
+    <svg id="curve" viewBox="0 0 600 120" preserveAspectRatio="none"></svg>
+    <div class="caption" id="curvecap"></div>
+  </div>
+</div>
+
+<div class="grid" id="stats"></div>
+
+<div class="cols">
+  <section><h2>Live ladder</h2><div class="scroll"><table id="orders"></table></div></section>
+  <section><h2>Recent fills</h2><div class="scroll"><table id="fills"></table></div></section>
+  <section><h2>Windows</h2><div class="scroll"><table id="windows"></table></div></section>
+</div>
+
+<script>
+const f = (n,d=2)=> (n===null||n===undefined||Number.isNaN(n)) ? '–' : Number(n).toFixed(d);
+const sgn = n => `<span class="${n>0?'pos':n<0?'neg':''}">${n>0?'+':''}${f(n)}</span>`;
+
+// Repaint a section ONLY when its markup actually changed. Rewriting innerHTML on every
+// poll makes the page flicker, throws away scroll position inside the tables, and drops
+// any text selection mid-read — so the ladder and fill tape were unusable while data was
+// streaming. Most sections are unchanged between ticks, so this leaves them untouched.
+const paint = (id, html) => {
+  const el = document.getElementById(id);
+  if (el && el.__last !== html) { el.__last = html; el.innerHTML = html; }
+};
+
+async function tick(){
+  let s; try{ s = await (await fetch('/api/state')).json(); }catch{ return; }
+  document.getElementById('mode').textContent = s.halted ? 'HALTED' : s.mode;
+  document.getElementById('mode').style.color = s.halted ? 'var(--bad)' : (s.mode==='LIVE' ? 'var(--ask)' : '');
+  document.getElementById('mode').style.borderColor = s.halted ? 'var(--bad)' : (s.mode==='LIVE' ? 'var(--ask)' : '');
+  const m = s.market;
+  document.getElementById('status').textContent = m
+    ? `${s.halted ? '*** '+s.halted+' *** — ' : ''}${m.slug}  ·  t=${m.tSec}s  ·  bid ${f(m.bestBid,3)} / ask ${f(m.bestAsk,3)}  ·  spread ${m.spread}c  ·  ${s.status}`
+    : s.status;
+
+  // ---- P&L panel ----
+  const p = s.pnl;
+  paint('pnlnums', [
+    ['Total P&L', sgn(p.total), 'settled + rebate + open window', 'wide big'],
+    ['Trading', sgn(p.trading), `${p.settledWindows} settled`, ''],
+    ['Maker rebate', '$'+f(p.rebate), 'est. 51bps', ''],
+    ['Live window', p.live===null? '<span style="color:var(--mut)">–</span>' : sgn(p.live),
+      p.live===null? 'no open window' : 'marked at mid', ''],
+    ['Per window', sgn(p.perWindow), 'target: $1.133', ''],
+  ].map(([k,v,n,cls])=>`<div class="c ${cls}"><div class="k">${k}</div><div class="v">${v}</div><div class="n">${n}</div></div>`).join(''));
+
+  // ---- equity curve ----
+  const c = p.curve || [];
+  const svg = document.getElementById('curve');
+  if (c.length > 1) {
+    const W=600,H=120,pad=6;
+    const lo=Math.min(0,...c), hi=Math.max(0,...c), rng=(hi-lo)||1;
+    const x=i=>pad+(W-2*pad)*i/(c.length-1);
+    const y=v=>H-pad-(H-2*pad)*(v-lo)/rng;
+    const pts=c.map((v,i)=>`${x(i).toFixed(1)},${y(v).toFixed(1)}`).join(' ');
+    const zero=y(0).toFixed(1);
+    const up=c[c.length-1]>=0;
+    svg.innerHTML=
+      `<line x1="0" y1="${zero}" x2="${W}" y2="${zero}" stroke="var(--rule)" stroke-width="1"/>`+
+      `<polyline points="${pts}" fill="none" stroke="${up?'var(--good)':'var(--bad)'}" stroke-width="2" stroke-linejoin="round"/>`+
+      `<circle cx="${x(c.length-1).toFixed(1)}" cy="${y(c[c.length-1]).toFixed(1)}" r="3.5" fill="${up?'var(--good)':'var(--bad)'}"/>`;
+    document.getElementById('curvecap').textContent=
+      `cumulative settled P&L over ${c.length} windows  ·  min ${f(lo)}  max ${f(hi)}`+
+      (p.unresolved? `  ·  ${p.unresolved} unresolved excluded` : '');
+  } else {
+    svg.innerHTML='';
+    document.getElementById('curvecap').textContent =
+      `waiting for settled windows (resolution lands ~90s after each window closes)`+
+      (p.unresolved? `  ·  ${p.unresolved} unresolved` : '');
+  }
+
+  const t = s.totals, b = s.brokerStats;
+  const blocked = b.queueBlockedShares + b.filledShares;
+  paint('stats', [
+    ['Windows', t.windows],
+    ['Win rate', f(t.winRate,1)+'%'],
+    ['t-stat', f(t.tStat,2)],
+    ['sd / window', '$'+f(t.sdPerWindow)],
+    ['Fills', t.fills],
+    ['Turnover', '$'+f(t.turnover,0)],
+    ['Position', f(s.position,1)],
+    ['Queue-blocked', blocked? f(100*b.queueBlockedShares/blocked,1)+'%' : '–'],
+    ['Unresolved', p.unresolved],
+  ].map(([k,v])=>`<div class="card"><div class="k">${k}</div><div class="v">${v}</div></div>`).join(''));
+
+  paint('orders',
+    '<tr><th>Side</th><th>Price</th><th>Size</th><th>Queue ahead</th></tr>' +
+    (s.openOrders.length? s.openOrders.map(o=>
+      `<tr><td class="${o.side==='BUY'?'buy':'sell'}">${o.side}</td><td>${f(o.price,3)}</td><td>${f(o.size,1)}</td><td>${o.queueAhead<0?'–':f(o.queueAhead,0)}</td></tr>`
+    ).join('') : '<tr><td colspan="4" style="color:var(--mut)">no quotes resting</td></tr>'));
+
+  paint('fills',
+    '<tr><th>Side</th><th>Price</th><th>Size</th><th>Mid</th><th>Edge</th></tr>' +
+    s.recentFills.map(x=>{
+      const edge = x.side==='BUY' ? (x.mid-x.price)*100 : (x.price-x.mid)*100;
+      return `<tr><td class="${x.side==='BUY'?'buy':'sell'}">${x.side}</td><td>${f(x.price,3)}</td><td>${f(x.size,1)}</td><td>${f(x.mid,3)}</td><td>${sgn(edge)}c</td></tr>`;
+    }).join(''));
+
+  paint('windows',
+    '<tr><th>Window</th><th>Fills</th><th>Turnover</th><th>Max long</th><th>Max short</th><th>Final pos</th><th>Winner</th><th>P&L</th></tr>' +
+    s.recentWindows.map(w=>
+      `<tr><td>${w.slug.replace('btc-updown-5m-','')}</td><td>${w.fills}</td><td>$${f(w.turnover,0)}</td><td>${f(w.maxLong,1)}</td><td>${f(w.maxShort,1)}</td><td>${f(w.finalPos,1)}</td><td>${w.winner??'–'}</td><td>${sgn(w.pnl)}</td></tr>`
+    ).join(''));
+}
+tick(); setInterval(tick, 1000);
+</script>
+</body>
+</html>
